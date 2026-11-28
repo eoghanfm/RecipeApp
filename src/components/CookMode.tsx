@@ -311,7 +311,7 @@ export function CookMode({
               </div>
 
               <div className="mx-auto flex w-full max-w-sm flex-col gap-3 pt-2">
-                {onLogMealPhoto ? (
+                {onLogMealPhoto && (
                   <button
                     type="button"
                     onClick={onLogMealPhoto}
@@ -319,15 +319,6 @@ export function CookMode({
                   >
                     <Camera className="h-5 w-5" aria-hidden="true" />
                     <span>Finished Cooking — Log Photo</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-stone-300 bg-stone-100 px-5 py-3.5 text-base font-semibold text-stone-500"
-                  >
-                    <Camera className="h-5 w-5" aria-hidden="true" />
-                    <span>Log Meal Photo (Coming in Slice 4)</span>
                   </button>
                 )}
 

@@ -12,6 +12,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { ImportRecipeModal } from "@/components/ImportRecipeModal";
 import {
   listMyRecipes,
@@ -21,9 +22,13 @@ import {
 } from "@/lib/recipes";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
+const BACKUP_BANNER_DISMISSED_KEY = "recipeapp:backup-banner-dismissed";
+
 export function RecipeLibrary() {
   const router = useRouter();
   const configured = isSupabaseConfigured();
+  const { user, isAnonymous, openAuthModal } = useAuth();
+  const userId = user?.id ?? null;
 
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(configured);
@@ -31,6 +36,16 @@ export function RecipeLibrary() {
   const [query, setQuery] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
+  const [bannerDismissed, setBannerDismissed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return (
+        window.sessionStorage.getItem(BACKUP_BANNER_DISMISSED_KEY) === "1"
+      );
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     if (!configured) return;
@@ -60,7 +75,7 @@ export function RecipeLibrary() {
     return () => {
       cancelled = true;
     };
-  }, [configured, reloadCount]);
+  }, [configured, reloadCount, userId]);
 
   const filteredRecipes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -117,6 +132,41 @@ export function RecipeLibrary() {
           to <code className="font-mono text-xs">.env.local</code> to save and
           load recipes.
         </div>
+      )}
+
+      {!loading && isAnonymous && recipes.length > 0 && !bannerDismissed && (
+        <aside className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3">
+          <p className="text-xs leading-snug text-stone-700">
+            Sign in to back up your recipes across devices and share links.
+          </p>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => openAuthModal({ mode: "upgrade" })}
+              className="min-h-9 rounded-lg bg-stone-950 px-3 text-xs font-semibold text-white transition-colors hover:bg-stone-800"
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBannerDismissed(true);
+                try {
+                  window.sessionStorage.setItem(
+                    BACKUP_BANNER_DISMISSED_KEY,
+                    "1",
+                  );
+                } catch {
+                  // Ignore storage errors
+                }
+              }}
+              aria-label="Dismiss backup reminder"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </aside>
       )}
 
       {recipes.length > 0 && (

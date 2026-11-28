@@ -8,6 +8,11 @@ export interface AuthSessionResult {
   createdGuestSession: boolean;
 }
 
+export interface EmailUpgradeResult {
+  user: User | null;
+  requiresEmailConfirmation: boolean;
+}
+
 let pendingAnonymousSignIn: Promise<AuthSessionResult> | null = null;
 
 /**
@@ -76,5 +81,147 @@ export async function ensureAuthenticatedUser(
     return await pendingAnonymousSignIn;
   } finally {
     pendingAnonymousSignIn = null;
+  }
+}
+
+export function isIdentityAlreadyExistsError(error: unknown): boolean {
+  if (!error) return false;
+  const code =
+    typeof error === "object" && "code" in error && typeof error.code === "string"
+      ? error.code.toLowerCase()
+      : "";
+  const message =
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : typeof error === "string"
+        ? error.toLowerCase()
+        : "";
+
+  return (
+    code === "identity_already_exists" ||
+    code === "email_exists" ||
+    code === "user_already_exists" ||
+    message.includes("identity_already_exists") ||
+    message.includes("identity is already linked") ||
+    message.includes("already been registered") ||
+    message.includes("already exists")
+  );
+}
+
+function buildCallbackUrl(nextPath?: string): string {
+  const url = new URL("/auth/callback", window.location.origin);
+  if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
+    url.searchParams.set("next", nextPath);
+  }
+  return url.toString();
+}
+
+export async function linkGoogleIdentity(nextPath?: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.auth.linkIdentity({
+    provider: "google",
+    options: {
+      redirectTo: buildCallbackUrl(nextPath),
+    },
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
+export async function signInWithGoogleOAuth(nextPath?: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: buildCallbackUrl(nextPath),
+    },
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
+export async function upgradeGuestWithEmailPassword(
+  email: string,
+  password: string,
+  nextPath?: string,
+): Promise<EmailUpgradeResult> {
+  const supabase = createClient();
+  const { data, error } = await supabase.auth.updateUser(
+    {
+      email: email.trim(),
+      password,
+    },
+    {
+      emailRedirectTo: buildCallbackUrl(nextPath),
+    },
+  );
+
+  if (error) {
+    throw error;
+  }
+
+  // If Supabase requires email verification before finalizing the upgrade,
+  // `new_email` will be populated while `is_anonymous` remains true until confirmed.
+  const requiresEmailConfirmation = Boolean(
+    data.user?.new_email && data.user.is_anonymous,
+  );
+
+  return {
+    user: data.user ?? null,
+    requiresEmailConfirmation,
+  };
+}
+
+export async function signUpWithEmailPassword(
+  email: string,
+  password: string,
+  nextPath?: string,
+): Promise<EmailUpgradeResult> {
+  const supabase = createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      emailRedirectTo: buildCallbackUrl(nextPath),
+    },
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  const requiresEmailConfirmation = Boolean(data.user && !data.session);
+  return {
+    user: data.user ?? null,
+    requiresEmailConfirmation,
+  };
+}
+
+export async function signInWithEmailPassword(
+  email: string,
+  password: string,
+): Promise<User> {
+  const supabase = createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+
+  if (error || !data.user) {
+    throw error ?? new Error("Failed to sign in.");
+  }
+
+  return data.user;
+}
+
+export async function signOutUser(): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    throw error;
   }
 }

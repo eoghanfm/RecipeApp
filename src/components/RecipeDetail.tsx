@@ -10,14 +10,17 @@ import {
   Check,
   Clock,
   Flame,
+  Globe,
   Loader2,
   Pencil,
+  Share2,
   ShoppingBasket,
   Trash2,
 } from "lucide-react";
 import { AddToShoppingModal } from "@/components/AddToShoppingModal";
 import { CookMode } from "@/components/CookMode";
 import { LogMealPhotoModal } from "@/components/LogMealPhotoModal";
+import { ShareRecipeModal } from "@/components/ShareRecipeModal";
 import {
   deleteMealLog,
   formatCookedDate,
@@ -51,7 +54,23 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
   const [shoppingModalOpen, setShoppingModalOpen] = useState(false);
   const [shoppingNotice, setShoppingNotice] = useState<string | null>(null);
   const [logModalOpen, setLogModalOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [savedToast, setSavedToast] = useState(false);
   const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("saved") === "1") {
+      url.searchParams.delete("saved");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      const timer = window.setTimeout(() => setSavedToast(true), 0);
+      const hideTimer = window.setTimeout(() => setSavedToast(false), 4500);
+      return () => {
+        window.clearTimeout(timer);
+        window.clearTimeout(hideTimer);
+      };
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -189,6 +208,14 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
         </Link>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShareModalOpen(true)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 text-sm font-semibold text-stone-950 transition-colors hover:bg-stone-100"
+          >
+            <Share2 className="h-4 w-4" aria-hidden="true" />
+            <span>Share</span>
+          </button>
           <Link
             href={`/recipes/${recipe.id}/edit`}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 text-sm font-semibold text-stone-950 transition-colors hover:bg-stone-100"
@@ -249,10 +276,28 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
         </div>
       )}
 
+      {savedToast && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-900"
+        >
+          <Check className="h-4 w-4 shrink-0 text-emerald-600" strokeWidth={2.6} />
+          <span>Saved to your kitchen.</span>
+        </div>
+      )}
+
       <header className="space-y-2">
-        <h1 className="text-2xl font-bold tracking-tight text-stone-950">
-          {recipe.title}
-        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-950">
+            {recipe.title}
+          </h1>
+          {recipe.is_public && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+              <Globe className="h-3 w-3" aria-hidden="true" />
+              <span>Public</span>
+            </span>
+          )}
+        </div>
         {recipe.description && (
           <p className="text-base leading-relaxed text-stone-600">
             {recipe.description}
@@ -520,6 +565,13 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
             setCooking(false);
           }
         }}
+      />
+
+      <ShareRecipeModal
+        open={shareModalOpen}
+        recipe={recipe}
+        onRecipeUpdated={(updated) => setRecipe(updated)}
+        onClose={() => setShareModalOpen(false)}
       />
     </div>
   );

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { AuthProvider } from "@/components/AuthProvider";
 import { BottomNav } from "@/components/BottomNav";
+import { TopHeader } from "@/components/TopHeader";
 
 interface AppShellProps {
   children: ReactNode;
@@ -7,9 +9,12 @@ interface AppShellProps {
 
 export function AppShell({ children }: AppShellProps) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-stone-50">
-      <main className="flex-1 px-4 pt-6 pb-24">{children}</main>
-      <BottomNav />
-    </div>
+    <AuthProvider>
+      <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-stone-50">
+        <TopHeader />
+        <main className="flex-1 px-4 pt-4 pb-24">{children}</main>
+        <BottomNav />
+      </div>
+    </AuthProvider>
   );
 }

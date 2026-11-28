@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Calendar, Loader2, Trash2 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import {
   deleteMealLog,
   formatCookedDate,
@@ -13,6 +14,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export function CookedGallery() {
   const configured = isSupabaseConfigured();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
 
   const [logs, setLogs] = useState<MealLogItem[]>([]);
   const [loading, setLoading] = useState(configured);
@@ -49,7 +52,7 @@ export function CookedGallery() {
     return () => {
       cancelled = true;
     };
-  }, [configured, reloadCount]);
+  }, [configured, reloadCount, userId]);
 
   async function handleDelete(log: MealLogItem) {
     setDeletingId(log.id);

@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { StaplesModal } from "@/components/StaplesModal";
 import {
   addShoppingItem,
@@ -23,6 +24,8 @@ import type { ShoppingItemRow, StapleRow } from "@/types/database";
 
 export function ShoppingList() {
   const configured = isSupabaseConfigured();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
 
   const [items, setItems] = useState<ShoppingItemRow[]>([]);
   const [staples, setStaples] = useState<StapleRow[]>([]);
@@ -70,7 +73,7 @@ export function ShoppingList() {
     return () => {
       cancelled = true;
     };
-  }, [configured, reloadCount]);
+  }, [configured, reloadCount, userId]);
 
   const { uncheckedItems, checkedItems } = useMemo(() => {
     const unchecked: ShoppingItemRow[] = [];
