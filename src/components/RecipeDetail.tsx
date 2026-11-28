@@ -7,10 +7,12 @@ import {
   ArrowLeft,
   Check,
   Clock,
+  Flame,
   Loader2,
   Pencil,
   Trash2,
 } from "lucide-react";
+import { CookMode } from "@/components/CookMode";
 import {
   deleteRecipe,
   formatDuration,
@@ -32,6 +34,7 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [cooking, setCooking] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -206,6 +209,17 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
         )}
       </header>
 
+      {recipe.steps.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setCooking(true)}
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-stone-950 px-5 py-3.5 text-base font-bold text-white transition-colors hover:bg-stone-800 active:bg-stone-900"
+        >
+          <Flame className="h-5 w-5" aria-hidden="true" />
+          <span>Start Cooking</span>
+        </button>
+      )}
+
       {/* Ingredients */}
       <section className="space-y-3">
         <h2 className="text-base font-bold text-stone-950">
@@ -312,6 +326,14 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
           </ol>
         )}
       </section>
+
+      {cooking && (
+        <CookMode
+          recipe={recipe}
+          initialCheckedIngredients={checkedIngredients}
+          onExit={() => setCooking(false)}
+        />
+      )}
     </div>
   );
 }
