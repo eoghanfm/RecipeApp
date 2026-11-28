@@ -1,11 +1,106 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicRecipeView } from "@/components/PublicRecipeView";
-import { mapRecipeRow } from "@/lib/recipes";
+import { mapRecipeRow, type Recipe } from "@/lib/recipes";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
 interface PublicRecipePageProps {
   params: Promise<{ slug: string }>;
+}
+
+const getPublicRecipeBySlug = cache(
+  async (slug: string): Promise<Recipe | null> => {
+    if (!isSupabaseConfigured()) {
+      return null;
+    }
+
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("recipes")
+      .select("*")
+      .eq("share_slug", slug)
+      .eq("is_public", true)
+      .maybeSingle();
+
+    return data ? mapRecipeRow(data) : null;
+  },
+);
+
+function buildShareDescription(recipe: Recipe): string {
+  const customDesc = recipe.description?.trim();
+  if (customDesc) {
+    return customDesc;
+  }
+
+  const parts: string[] = [];
+  if (recipe.ingredients.length > 0) {
+    parts.push(
+      `${recipe.ingredients.length} ${
+        recipe.ingredients.length === 1 ? "ingredient" : "ingredients"
+      }`,
+    );
+  }
+  if (recipe.steps.length > 0) {
+    parts.push(
+      `${recipe.steps.length} ${recipe.steps.length === 1 ? "step" : "steps"}`,
+    );
+  }
+
+  if (parts.length > 0) {
+    return `${parts.join(" · ")} — Cook step-by-step with built-in timers or save to your kitchen.`;
+  }
+
+  return "View and cook this shared recipe with built-in timers.";
+}
+
+export async function generateMetadata({
+  params,
+}: PublicRecipePageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const recipe = await getPublicRecipeBySlug(slug);
+
+  if (!recipe) {
+    return {
+      title: "Recipe Not Found",
+      description: "This shared recipe link was not found or is no longer public.",
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
+
+  const description = buildShareDescription(recipe);
+  const coverImage = recipe.cover_image_url?.trim() || null;
+
+  return {
+    title: recipe.title,
+    description,
+    openGraph: {
+      type: "article",
+      siteName: "Kitchen",
+      title: recipe.title,
+      description,
+      ...(coverImage
+        ? {
+            images: [
+              {
+                url: coverImage,
+                alt: recipe.title,
+              },
+            ],
+          }
+        : {}),
+    },
+    twitter: {
+      card: coverImage ? "summary_large_image" : "summary",
+      title: recipe.title,
+      description,
+      ...(coverImage ? { images: [coverImage] } : {}),
+    },
+  };
 }
 
 export default async function PublicRecipePage({
@@ -15,7 +110,7 @@ export default async function PublicRecipePage({
 
   if (!isSupabaseConfigured()) {
     return (
-      <div className="space-y-4 pt-6">
+      <div className="space-y-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <section className="rounded-2xl border border-stone-200 bg-white p-6 text-center">
           <h1 className="text-lg font-bold text-stone-950">
             Recipe unavailable
@@ -28,17 +123,11 @@ export default async function PublicRecipePage({
     );
   }
 
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("recipes")
-    .select("*")
-    .eq("share_slug", slug)
-    .eq("is_public", true)
-    .maybeSingle();
+  const recipe = await getPublicRecipeBySlug(slug);
 
-  if (!data) {
+  if (!recipe) {
     return (
-      <div className="space-y-5 pt-4">
+      <div className="space-y-5 pt-[calc(0.75rem+env(safe-area-inset-top))]">
         <Link
           href="/"
           className="text-sm font-bold tracking-tight text-stone-500 transition-colors hover:text-stone-950"
@@ -64,6 +153,5 @@ export default async function PublicRecipePage({
     );
   }
 
-  const recipe = mapRecipeRow(data);
   return <PublicRecipeView recipe={recipe} />;
 }

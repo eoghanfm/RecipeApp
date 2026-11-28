@@ -102,9 +102,13 @@ export function isIdentityAlreadyExistsError(error: unknown): boolean {
     code === "email_exists" ||
     code === "user_already_exists" ||
     message.includes("identity_already_exists") ||
+    message.includes("email_exists") ||
+    message.includes("user_already_exists") ||
     message.includes("identity is already linked") ||
     message.includes("already been registered") ||
-    message.includes("already exists")
+    message.includes("already registered") ||
+    message.includes("already exists") ||
+    message.includes("already in use")
   );
 }
 
@@ -192,6 +196,19 @@ export async function signUpWithEmailPassword(
 
   if (error) {
     throw error;
+  }
+
+  // Supabase obfuscates duplicate signups when email confirmation is enabled
+  // by returning a user object with an empty identities array instead of an error.
+  if (
+    data.user &&
+    (!data.user.identities || data.user.identities.length === 0)
+  ) {
+    const duplicateError = new Error(
+      "An account with this email already exists.",
+    ) as Error & { code?: string };
+    duplicateError.code = "user_already_exists";
+    throw duplicateError;
   }
 
   const requiresEmailConfirmation = Boolean(data.user && !data.session);

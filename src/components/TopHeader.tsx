@@ -17,7 +17,7 @@ export function TopHeader() {
   const initial = user?.email?.[0]?.toUpperCase() ?? null;
 
   return (
-    <div className="flex items-center justify-between px-4 pt-3 pb-1">
+    <div className="flex items-center justify-between px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-1">
       <Link
         href="/"
         className="text-sm font-bold tracking-tight text-stone-500 transition-colors hover:text-stone-950"

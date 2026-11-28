@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#111111"/>
+  <!-- Minimalist kitchen cloche / dome mark -->
+  <circle cx="256" cy="148" r="22" fill="#FAFAF9"/>
+  <path d="M112 316C112 236.471 176.471 172 256 172C335.529 172 400 236.471 400 316H112Z" fill="#FAFAF9"/>
+  <rect x="88" y="336" width="336" height="28" rx="14" fill="#FAFAF9"/>
+</svg>

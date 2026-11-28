@@ -12,7 +12,9 @@ export function AppShell({ children }: AppShellProps) {
     <AuthProvider>
       <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-stone-50">
         <TopHeader />
-        <main className="flex-1 px-4 pt-4 pb-24">{children}</main>
+        <main className="flex-1 px-4 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+          {children}
+        </main>
         <BottomNav />
       </div>
     </AuthProvider>

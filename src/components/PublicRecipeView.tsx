@@ -62,7 +62,7 @@ export function PublicRecipeView({ recipe }: PublicRecipeViewProps) {
   }
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-6 pt-[env(safe-area-inset-top)] pb-6">
       {/* Minimal public top bar */}
       <div className="flex items-center justify-between gap-3">
         <Link

@@ -184,7 +184,7 @@ function AuthModalContent({
       if (mode === "upgrade" && isIdentityAlreadyExistsError(err)) {
         setAlreadyExistsPrompt(true);
         setError(
-          "An account with this email already exists. Switch to Sign In to access it.",
+          "An account with this email already exists. Try signing in with Google or your password instead.",
         );
       } else {
         setError(
