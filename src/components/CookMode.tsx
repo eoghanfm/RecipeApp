@@ -334,7 +334,11 @@ export function CookMode({
                 <button
                   type="button"
                   onClick={onExit}
-                  className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-stone-950 px-5 py-3.5 text-base font-semibold text-white transition-colors hover:bg-stone-800 active:bg-stone-900"
+                  className={`flex min-h-14 w-full items-center justify-center rounded-2xl px-5 py-3.5 text-base font-semibold transition-colors ${
+                    onLogMealPhoto
+                      ? "border border-stone-300 bg-white text-stone-950 hover:bg-stone-100"
+                      : "bg-stone-950 text-white hover:bg-stone-800 active:bg-stone-900"
+                  }`}
                 >
                   Done (Back to Recipe)
                 </button>

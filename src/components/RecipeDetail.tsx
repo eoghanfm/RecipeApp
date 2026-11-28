@@ -5,20 +5,32 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Calendar,
+  Camera,
   Check,
   Clock,
   Flame,
   Loader2,
   Pencil,
+  ShoppingBasket,
   Trash2,
 } from "lucide-react";
+import { AddToShoppingModal } from "@/components/AddToShoppingModal";
 import { CookMode } from "@/components/CookMode";
+import { LogMealPhotoModal } from "@/components/LogMealPhotoModal";
+import {
+  deleteMealLog,
+  formatCookedDate,
+  listMealLogsForRecipe,
+  type MealLogItem,
+} from "@/lib/mealLogs";
 import {
   deleteRecipe,
   formatDuration,
   getRecipeById,
   type Recipe,
 } from "@/lib/recipes";
+import type { AddShoppingBatchResult } from "@/lib/shopping";
 
 interface RecipeDetailProps {
   id: string;
@@ -27,6 +39,7 @@ interface RecipeDetailProps {
 export function RecipeDetail({ id }: RecipeDetailProps) {
   const router = useRouter();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [mealLogs, setMealLogs] = useState<MealLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(
@@ -35,6 +48,10 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cooking, setCooking] = useState(false);
+  const [shoppingModalOpen, setShoppingModalOpen] = useState(false);
+  const [shoppingNotice, setShoppingNotice] = useState<string | null>(null);
+  const [logModalOpen, setLogModalOpen] = useState(false);
+  const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,9 +60,13 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
       setLoading(true);
       setError(null);
       try {
-        const data = await getRecipeById(id);
+        const [data, logs] = await Promise.all([
+          getRecipeById(id),
+          listMealLogsForRecipe(id).catch(() => [] as MealLogItem[]),
+        ]);
         if (!cancelled) {
           setRecipe(data);
+          setMealLogs(logs);
         }
       } catch (err) {
         if (!cancelled) {
@@ -91,6 +112,36 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
       );
       setDeleting(false);
       setConfirmingDelete(false);
+    }
+  }
+
+  function handleShoppingAdded(result: AddShoppingBatchResult) {
+    if (result.added.length > 0) {
+      const count = result.added.length;
+      const skippedText =
+        result.skippedDuplicates > 0
+          ? ` (${result.skippedDuplicates} already on list)`
+          : "";
+      setShoppingNotice(
+        `Added ${count} ${count === 1 ? "item" : "items"} to your shopping list${skippedText}.`,
+      );
+    } else if (result.skippedDuplicates > 0) {
+      setShoppingNotice("Selected items are already on your shopping list.");
+    }
+  }
+
+  async function handleDeleteMealLog(log: MealLogItem) {
+    setDeletingLogId(log.id);
+    setError(null);
+    try {
+      await deleteMealLog(log);
+      setMealLogs((prev) => prev.filter((item) => item.id !== log.id));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete meal log.",
+      );
+    } finally {
+      setDeletingLogId(null);
     }
   }
 
@@ -209,16 +260,52 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
         )}
       </header>
 
-      {recipe.steps.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setCooking(true)}
-          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-stone-950 px-5 py-3.5 text-base font-bold text-white transition-colors hover:bg-stone-800 active:bg-stone-900"
-        >
-          <Flame className="h-5 w-5" aria-hidden="true" />
-          <span>Start Cooking</span>
-        </button>
-      )}
+      {/* Primary & Secondary Actions */}
+      <div className="space-y-2.5">
+        {recipe.steps.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setCooking(true)}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-stone-950 px-5 py-3.5 text-base font-bold text-white transition-colors hover:bg-stone-800 active:bg-stone-900"
+          >
+            <Flame className="h-5 w-5" aria-hidden="true" />
+            <span>Start Cooking</span>
+          </button>
+        )}
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShoppingModalOpen(true)}
+            disabled={recipe.ingredients.length === 0}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-stone-950 transition-colors hover:bg-stone-100 disabled:opacity-50"
+          >
+            <ShoppingBasket className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Add to Shopping List</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLogModalOpen(true)}
+            className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-stone-950 transition-colors hover:bg-stone-100"
+          >
+            <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Log a Cook</span>
+          </button>
+        </div>
+
+        {shoppingNotice && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-900">
+            <span>{shoppingNotice}</span>
+            <Link
+              href="/shopping"
+              className="shrink-0 font-semibold underline hover:text-emerald-950"
+            >
+              View list
+            </Link>
+          </div>
+        )}
+      </div>
 
       {/* Ingredients */}
       <section className="space-y-3">
@@ -327,13 +414,113 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
         )}
       </section>
 
+      {/* Past Meal Photo History */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-stone-950">
+            Cooked History{" "}
+            <span className="font-normal text-stone-500">
+              ({mealLogs.length})
+            </span>
+          </h2>
+          <button
+            type="button"
+            onClick={() => setLogModalOpen(true)}
+            className="text-sm font-semibold text-stone-700 hover:text-stone-950"
+          >
+            + Log photo
+          </button>
+        </div>
+
+        {mealLogs.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-5 text-sm text-stone-500">
+            No cooks logged yet. Snap a photo and save tweak notes next time you
+            make this.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {mealLogs.map((log) => (
+              <li
+                key={log.id}
+                className="flex gap-3 rounded-2xl border border-stone-200 bg-white p-3"
+              >
+                {log.signedPhotoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={log.signedPhotoUrl}
+                    alt={`${recipe.title} cooked on ${formatCookedDate(log.cooked_at)}`}
+                    loading="lazy"
+                    className="h-20 w-20 shrink-0 rounded-xl bg-stone-100 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-xs text-stone-400">
+                    No photo
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-1 text-xs font-semibold text-stone-500">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{formatCookedDate(log.cooked_at)}</span>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteMealLog(log)}
+                      disabled={deletingLogId === log.id}
+                      aria-label="Delete meal log"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                    >
+                      {deletingLogId === log.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                  {log.notes ? (
+                    <p className="text-sm leading-snug text-stone-800">
+                      {log.notes}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-stone-400">No notes added</p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {cooking && (
         <CookMode
           recipe={recipe}
           initialCheckedIngredients={checkedIngredients}
           onExit={() => setCooking(false)}
+          onLogMealPhoto={() => setLogModalOpen(true)}
         />
       )}
+
+      <AddToShoppingModal
+        open={shoppingModalOpen}
+        recipeId={recipe.id}
+        ingredients={recipe.ingredients}
+        onClose={() => setShoppingModalOpen(false)}
+        onAdded={handleShoppingAdded}
+      />
+
+      <LogMealPhotoModal
+        open={logModalOpen}
+        recipeId={recipe.id}
+        recipeTitle={recipe.title}
+        onClose={() => setLogModalOpen(false)}
+        onLogged={(created) => {
+          setMealLogs((prev) => [created, ...prev]);
+          if (cooking) {
+            setCooking(false);
+          }
+        }}
+      />
     </div>
   );
 }
